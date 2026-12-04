@@ -12,6 +12,7 @@ const membersList = document.querySelector("#members");
 const pollDiv = document.querySelector("#poll");
 
 let socket = null;
+const key = Math.random().toString(36).slice(2);
 let current = null;
 let myVote = null;
 let voteMsg = "";
@@ -21,7 +22,7 @@ loginForm.addEventListener("submit", (e) => {
   loginError.textContent = "";
   const pseudo = document.querySelector("#pseudo").value.trim();
 
-  socket = io(SERVER_URL, { auth: { pseudo } });
+  socket = io(SERVER_URL, { auth: { pseudo, key } });
 
   socket.on("connect", () => {
     loginSection.hidden = true;
@@ -75,6 +76,7 @@ loginForm.addEventListener("submit", (e) => {
       voteMsg = "";
     }
     current = state;
+    if (state && state.myVote) myVote = state.myVote;
     renderPoll();
   });
 

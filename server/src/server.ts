@@ -30,7 +30,7 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents, InterServerEve
 const ROOMS = ["Amphi", "Salle A", "Salle B"];
 
 const participants = new Map<string, Participant>();
-const online = new Map<string, string>();
+const online = new Map<string, { socketId: string; key: string }>();
 const polls: Poll[] = [];
 const votes: Vote[] = [];
 let nextPollId = 1;
@@ -63,6 +63,14 @@ function pollState(poll: Poll | undefined): PollState | null {
   return { poll, results };
 }
 
+function pollFor(pseudo: string, room: string): PollState | null {
+  const state = pollState(lastPoll(room));
+  if (!state) return null;
+  const vote = votes.find((v) => v.pollId === state.poll.id && v.pseudo === pseudo);
+  if (vote) state.myVote = vote.choice;
+  return state;
+}
+
 function sendAdmin() {
   const rooms: RoomState[] = ROOMS.map((room) => ({
     room,
@@ -91,18 +99,25 @@ io.use((socket, next) => {
   if (pseudo.length > 20) {
     return next(new Error("Le pseudo ne doit pas dépasser 20 caractères"));
   }
-  if (online.has(pseudo)) {
+  const key = String(socket.handshake.auth.key || "");
+  const old = online.get(pseudo);
+  if (old && old.key !== key) {
     return next(new Error("Ce pseudo est déjà pris"));
+  }
+  if (old) {
+    const oldSocket = io.sockets.sockets.get(old.socketId);
+    if (oldSocket) oldSocket.disconnect(true);
   }
 
   socket.data.pseudo = pseudo;
+  socket.data.key = key;
   next();
 });
 
 io.on("connection", (socket) => {
-  const { pseudo } = socket.data;
+  const { pseudo, key } = socket.data;
   console.log("Connecté :", pseudo);
-  online.set(pseudo, socket.id);
+  online.set(pseudo, { socketId: socket.id, key });
 
   const participant: Participant = participants.get(pseudo) || { pseudo, room: null };
   participants.set(pseudo, participant);
@@ -120,7 +135,7 @@ io.on("connection", (socket) => {
   if (participant.room) {
     socket.join(participant.room);
     sendMembers(participant.room);
-    socket.emit("poll", pollState(lastPoll(participant.room)));
+    socket.emit("poll", pollFor(pseudo, participant.room));
   }
 
   socket.on("room:join", (room, ack) => {
@@ -134,7 +149,7 @@ io.on("connection", (socket) => {
     participant.room = room;
     socket.join(room);
     socket.emit("room:current", room);
-    socket.emit("poll", pollState(lastPoll(room)));
+    socket.emit("poll", pollFor(pseudo, room));
     sendMembers(room);
     ack({ ok: true });
   });
@@ -172,6 +187,8 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     console.log("Parti :", pseudo);
+    const entry = online.get(pseudo);
+    if (!entry || entry.socketId !== socket.id) return;
     online.delete(pseudo);
     if (participant.room) sendMembers(participant.room);
   });
