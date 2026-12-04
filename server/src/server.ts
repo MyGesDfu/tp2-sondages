@@ -34,6 +34,7 @@ const online = new Map<string, { socketId: string; key: string }>();
 const polls: Poll[] = [];
 const votes: Vote[] = [];
 let nextPollId = 1;
+const deadlines = new Map<number, number>();
 
 const admin = io.of("/admin");
 
@@ -60,7 +61,9 @@ function pollState(poll: Poll | undefined): PollState | null {
   for (const choice of poll.choices) {
     results[choice] = votes.filter((v) => v.pollId === poll.id && v.choice === choice).length;
   }
-  return { poll, results };
+  const end = deadlines.get(poll.id);
+  const remaining = poll.open && end ? Math.max(0, Math.round((end - Date.now()) / 1000)) : null;
+  return { poll, results, remaining };
 }
 
 function pollFor(pseudo: string, room: string): PollState | null {
@@ -88,6 +91,12 @@ function sendMembers(room: string) {
 function sendPoll(room: string) {
   io.to(room).emit("poll", pollState(lastPoll(room)));
   sendAdmin();
+}
+
+function closePoll(poll: Poll) {
+  poll.open = false;
+  deadlines.delete(poll.id);
+  sendPoll(poll.room);
 }
 
 io.use((socket, next) => {
@@ -206,7 +215,7 @@ admin.on("connection", (socket) => {
   console.log("Animateur connecté");
   sendAdmin();
 
-  socket.on("poll:open", ({ room, question, choices }, ack) => {
+  socket.on("poll:open", ({ room, question, choices, duration }, ack) => {
     const text = question.trim();
     const list = choices.map((c) => c.trim()).filter((c) => c !== "");
 
@@ -226,7 +235,18 @@ admin.on("connection", (socket) => {
       return ack({ ok: false, error: "Un sondage est déjà ouvert dans cette salle" });
     }
 
-    polls.push({ id: nextPollId++, room, question: text, choices: list, open: true });
+    if (duration !== undefined && duration <= 0) {
+      return ack({ ok: false, error: "La durée doit être un nombre de secondes positif" });
+    }
+
+    const poll: Poll = { id: nextPollId++, room, question: text, choices: list, open: true };
+    polls.push(poll);
+    if (duration) {
+      deadlines.set(poll.id, Date.now() + duration * 1000);
+      setTimeout(() => {
+        if (poll.open) closePoll(poll);
+      }, duration * 1000);
+    }
     sendPoll(room);
     ack({ ok: true });
   });
@@ -236,8 +256,7 @@ admin.on("connection", (socket) => {
     if (!poll) {
       return ack({ ok: false, error: "Aucun sondage ouvert dans cette salle" });
     }
-    poll.open = false;
-    sendPoll(room);
+    closePoll(poll);
     ack({ ok: true });
   });
 });

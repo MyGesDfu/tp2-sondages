@@ -7,6 +7,7 @@ export type Results = Record<string, number>;
 export type PollState = {
   poll: Poll;
   results: Results;
+  remaining: number | null;
   myVote?: string;
 };
 
@@ -20,6 +21,7 @@ export type OpenPoll = {
   room: string;
   question: string;
   choices: string[];
+  duration?: number;
 };
 
 export interface ClientToServerEvents {
