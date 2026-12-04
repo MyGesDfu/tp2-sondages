@@ -66,7 +66,7 @@ loginForm.addEventListener("submit", (e) => {
   });
 
   socket.on("room:members", (members) => {
-    membersList.innerHTML = members.map((m) => `<li>${m}</li>`).join("");
+    membersList.innerHTML = members.map((m) => `<li>${escapeHtml(m)}</li>`).join("");
   });
 
   socket.on("poll", (state) => {
@@ -92,8 +92,8 @@ function renderPoll() {
   }
   const { poll, results } = current;
   pollDiv.innerHTML =
-    `<p><strong>${poll.question}</strong> ${poll.open ? "" : "(clos, résultats finaux)"}</p>` +
-    "<ul>" + poll.choices.map((c) => `<li>${c} : ${results[c]}${c === myVote ? " (votre vote)" : ""}</li>`).join("") + "</ul>";
+    `<p><strong>${escapeHtml(poll.question)}</strong> ${poll.open ? "" : "(clos, résultats finaux)"}</p>` +
+    "<ul>" + poll.choices.map((c) => `<li>${escapeHtml(c)} : ${results[c]}${c === myVote ? " (votre vote)" : ""}</li>`).join("") + "</ul>";
 
   if (poll.open) {
     for (const choice of poll.choices) {

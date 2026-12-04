@@ -48,11 +48,11 @@ loginForm.addEventListener("submit", (e) => {
 function renderRoom(r) {
   const div = document.createElement("div");
   div.className = "card";
-  let html = `<h3>${r.room}</h3><p>Présents : ${r.members.join(", ") || "personne"}</p>`;
+  let html = `<h3>${r.room}</h3><p>Présents : ${escapeHtml(r.members.join(", ")) || "personne"}</p>`;
   if (r.poll) {
     const { poll, results } = r.poll;
-    html += `<p><strong>${poll.question}</strong> (${poll.open ? "ouvert" : "clos"})</p>`;
-    html += "<ul>" + poll.choices.map((c) => `<li>${c} : ${results[c]}</li>`).join("") + "</ul>";
+    html += `<p><strong>${escapeHtml(poll.question)}</strong> (${poll.open ? "ouvert" : "clos"})</p>`;
+    html += "<ul>" + poll.choices.map((c) => `<li>${escapeHtml(c)} : ${results[c]}</li>`).join("") + "</ul>";
   }
   div.innerHTML = html;
 
