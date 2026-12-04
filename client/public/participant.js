@@ -12,18 +12,16 @@ const membersList = document.querySelector("#members");
 const pollDiv = document.querySelector("#poll");
 
 let socket = null;
-const key = Math.random().toString(36).slice(2);
 let current = null;
 let myVote = null;
 let voteMsg = "";
-let deadline = null;
 
 loginForm.addEventListener("submit", (e) => {
   e.preventDefault();
   loginError.textContent = "";
   const pseudo = document.querySelector("#pseudo").value.trim();
 
-  socket = io(SERVER_URL, { auth: { pseudo, key } });
+  socket = io(SERVER_URL, { auth: { pseudo } });
 
   socket.on("connect", () => {
     loginSection.hidden = true;
@@ -77,8 +75,6 @@ loginForm.addEventListener("submit", (e) => {
       voteMsg = "";
     }
     current = state;
-    deadline = state && state.remaining !== null ? Date.now() + state.remaining * 1000 : null;
-    if (state && state.myVote) myVote = state.myVote;
     renderPoll();
   });
 
@@ -96,7 +92,7 @@ function renderPoll() {
   }
   const { poll, results } = current;
   pollDiv.innerHTML =
-    `<p><strong>${escapeHtml(poll.question)}</strong> ${poll.open ? "" : "(clos, résultats finaux)"} <span id="timer"></span></p>` +
+    `<p><strong>${escapeHtml(poll.question)}</strong> ${poll.open ? "" : "(clos, résultats finaux)"}</p>` +
     "<ul>" + poll.choices.map((c) => `<li>${escapeHtml(c)} : ${results[c]}${c === myVote ? " (votre vote)" : ""}</li>`).join("") + "</ul>";
 
   if (poll.open) {
@@ -110,21 +106,7 @@ function renderPoll() {
   const p = document.createElement("p");
   p.textContent = voteMsg;
   pollDiv.append(p);
-  showTimer();
 }
-
-function showTimer() {
-  const timer = document.querySelector("#timer");
-  if (!timer) return;
-  if (!deadline || !current.poll.open) {
-    timer.textContent = "";
-    return;
-  }
-  const seconds = Math.max(0, Math.round((deadline - Date.now()) / 1000));
-  timer.textContent = `- ${seconds} s restantes`;
-}
-
-setInterval(showTimer, 1000);
 
 function vote(pollId, choice) {
   socket.emit("vote", { pollId, choice }, (reply) => {

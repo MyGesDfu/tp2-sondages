@@ -48,12 +48,10 @@ loginForm.addEventListener("submit", (e) => {
 function renderRoom(r) {
   const div = document.createElement("div");
   div.className = "card";
-  let html = `<h3>${r.room}</h3>`;
-  html += `<p>${r.members.length} présent(s) - ${r.voters} vote(s)</p>`;
-  html += `<p>Présents : ${escapeHtml(r.members.join(", ")) || "personne"}</p>`;
+  let html = `<h3>${r.room}</h3><p>Présents : ${escapeHtml(r.members.join(", ")) || "personne"}</p>`;
   if (r.poll) {
     const { poll, results } = r.poll;
-    html += `<p><strong>${escapeHtml(poll.question)}</strong> (${poll.open ? "ouvert" : "clos"})${r.poll.remaining !== null ? ` - ${r.poll.remaining} s restantes` : ""}</p>`;
+    html += `<p><strong>${escapeHtml(poll.question)}</strong> (${poll.open ? "ouvert" : "clos"})</p>`;
     html += "<ul>" + poll.choices.map((c) => `<li>${escapeHtml(c)} : ${results[c]}</li>`).join("") + "</ul>";
   }
   div.innerHTML = html;
@@ -80,8 +78,6 @@ pollForm.addEventListener("submit", (e) => {
     question: document.querySelector("#question").value,
     choices,
   };
-  const duration = document.querySelector("#duration").value;
-  if (duration !== "") data.duration = Number(duration);
   socket.emit("poll:open", data, (reply) => {
     showMessage(pollMsg, reply, `Sondage ouvert dans ${data.room}`);
     if (reply.ok) pollForm.reset();

@@ -30,11 +30,10 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents, InterServerEve
 const ROOMS = ["Amphi", "Salle A", "Salle B"];
 
 const participants = new Map<string, Participant>();
-const online = new Map<string, { socketId: string; key: string }>();
+const online = new Map<string, string>();
 const polls: Poll[] = [];
 const votes: Vote[] = [];
 let nextPollId = 1;
-const deadlines = new Map<number, number>();
 
 const admin = io.of("/admin");
 
@@ -61,29 +60,15 @@ function pollState(poll: Poll | undefined): PollState | null {
   for (const choice of poll.choices) {
     results[choice] = votes.filter((v) => v.pollId === poll.id && v.choice === choice).length;
   }
-  const end = deadlines.get(poll.id);
-  const remaining = poll.open && end ? Math.max(0, Math.round((end - Date.now()) / 1000)) : null;
-  return { poll, results, remaining };
-}
-
-function pollFor(pseudo: string, room: string): PollState | null {
-  const state = pollState(lastPoll(room));
-  if (!state) return null;
-  const vote = votes.find((v) => v.pollId === state.poll.id && v.pseudo === pseudo);
-  if (vote) state.myVote = vote.choice;
-  return state;
+  return { poll, results };
 }
 
 function sendAdmin() {
-  const rooms: RoomState[] = ROOMS.map((room) => {
-    const poll = lastPoll(room);
-    return {
-      room,
-      members: members(room),
-      voters: poll ? votes.filter((v) => v.pollId === poll.id).length : 0,
-      poll: pollState(poll),
-    };
-  });
+  const rooms: RoomState[] = ROOMS.map((room) => ({
+    room,
+    members: members(room),
+    poll: pollState(lastPoll(room)),
+  }));
   admin.emit("admin:rooms", rooms);
 }
 
@@ -97,12 +82,6 @@ function sendPoll(room: string) {
   sendAdmin();
 }
 
-function closePoll(poll: Poll) {
-  poll.open = false;
-  deadlines.delete(poll.id);
-  sendPoll(poll.room);
-}
-
 io.use((socket, next) => {
   const pseudo = String(socket.handshake.auth.pseudo || "").trim();
 
@@ -112,25 +91,18 @@ io.use((socket, next) => {
   if (pseudo.length > 20) {
     return next(new Error("Le pseudo ne doit pas dépasser 20 caractères"));
   }
-  const key = String(socket.handshake.auth.key || "");
-  const old = online.get(pseudo);
-  if (old && old.key !== key) {
+  if (online.has(pseudo)) {
     return next(new Error("Ce pseudo est déjà pris"));
-  }
-  if (old) {
-    const oldSocket = io.sockets.sockets.get(old.socketId);
-    if (oldSocket) oldSocket.disconnect(true);
   }
 
   socket.data.pseudo = pseudo;
-  socket.data.key = key;
   next();
 });
 
 io.on("connection", (socket) => {
-  const { pseudo, key } = socket.data;
+  const { pseudo } = socket.data;
   console.log("Connecté :", pseudo);
-  online.set(pseudo, { socketId: socket.id, key });
+  online.set(pseudo, socket.id);
 
   const participant: Participant = participants.get(pseudo) || { pseudo, room: null };
   participants.set(pseudo, participant);
@@ -148,7 +120,7 @@ io.on("connection", (socket) => {
   if (participant.room) {
     socket.join(participant.room);
     sendMembers(participant.room);
-    socket.emit("poll", pollFor(pseudo, participant.room));
+    socket.emit("poll", pollState(lastPoll(participant.room)));
   }
 
   socket.on("room:join", (room, ack) => {
@@ -162,7 +134,7 @@ io.on("connection", (socket) => {
     participant.room = room;
     socket.join(room);
     socket.emit("room:current", room);
-    socket.emit("poll", pollFor(pseudo, room));
+    socket.emit("poll", pollState(lastPoll(room)));
     sendMembers(room);
     ack({ ok: true });
   });
@@ -200,8 +172,6 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     console.log("Parti :", pseudo);
-    const entry = online.get(pseudo);
-    if (!entry || entry.socketId !== socket.id) return;
     online.delete(pseudo);
     if (participant.room) sendMembers(participant.room);
   });
@@ -219,7 +189,7 @@ admin.on("connection", (socket) => {
   console.log("Animateur connecté");
   sendAdmin();
 
-  socket.on("poll:open", ({ room, question, choices, duration }, ack) => {
+  socket.on("poll:open", ({ room, question, choices }, ack) => {
     const text = question.trim();
     const list = choices.map((c) => c.trim()).filter((c) => c !== "");
 
@@ -239,18 +209,7 @@ admin.on("connection", (socket) => {
       return ack({ ok: false, error: "Un sondage est déjà ouvert dans cette salle" });
     }
 
-    if (duration !== undefined && duration <= 0) {
-      return ack({ ok: false, error: "La durée doit être un nombre de secondes positif" });
-    }
-
-    const poll: Poll = { id: nextPollId++, room, question: text, choices: list, open: true };
-    polls.push(poll);
-    if (duration) {
-      deadlines.set(poll.id, Date.now() + duration * 1000);
-      setTimeout(() => {
-        if (poll.open) closePoll(poll);
-      }, duration * 1000);
-    }
+    polls.push({ id: nextPollId++, room, question: text, choices: list, open: true });
     sendPoll(room);
     ack({ ok: true });
   });
@@ -260,7 +219,8 @@ admin.on("connection", (socket) => {
     if (!poll) {
       return ack({ ok: false, error: "Aucun sondage ouvert dans cette salle" });
     }
-    closePoll(poll);
+    poll.open = false;
+    sendPoll(room);
     ack({ ok: true });
   });
 });
