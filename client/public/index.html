@@ -20,6 +20,17 @@
 
   <section id="app" hidden>
     <p>Connecté en tant que <strong id="me"></strong> · <span id="status"></span></p>
+
+    <h2>Salles</h2>
+    <div id="rooms"></div>
+    <p>Salle actuelle : <strong id="current-room">aucune</strong></p>
+    <button id="leave" hidden>Quitter la salle</button>
+    <p id="room-error" class="error"></p>
+
+    <section id="room" hidden>
+      <h3>Présents</h3>
+      <ul id="members"></ul>
+    </section>
   </section>
 
   <script src="/lib/socket.io.min.js"></script>

@@ -3,6 +3,12 @@ const loginForm = document.querySelector("#login-form");
 const loginError = document.querySelector("#login-error");
 const appSection = document.querySelector("#app");
 const status = document.querySelector("#status");
+const roomsDiv = document.querySelector("#rooms");
+const currentRoom = document.querySelector("#current-room");
+const leaveBtn = document.querySelector("#leave");
+const roomError = document.querySelector("#room-error");
+const roomSection = document.querySelector("#room");
+const membersList = document.querySelector("#members");
 
 let socket = null;
 
@@ -33,4 +39,33 @@ loginForm.addEventListener("submit", (e) => {
   socket.on("disconnect", () => {
     status.textContent = "connexion perdue, reconnexion…";
   });
+
+  socket.on("rooms", (rooms) => {
+    roomsDiv.innerHTML = "";
+    for (const room of rooms) {
+      const btn = document.createElement("button");
+      btn.textContent = room;
+      btn.onclick = () => {
+        roomError.textContent = "";
+        socket.emit("room:join", room, (reply) => {
+          if (!reply.ok) roomError.textContent = reply.error;
+        });
+      };
+      roomsDiv.append(btn, " ");
+    }
+  });
+
+  socket.on("room:current", (room) => {
+    currentRoom.textContent = room || "aucune";
+    leaveBtn.hidden = !room;
+    roomSection.hidden = !room;
+  });
+
+  socket.on("room:members", (members) => {
+    membersList.innerHTML = members.map((m) => `<li>${m}</li>`).join("");
+  });
+});
+
+leaveBtn.addEventListener("click", () => {
+  socket.emit("room:leave");
 });
