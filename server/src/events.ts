@@ -14,6 +14,7 @@ export type PollState = {
 export type RoomState = {
   room: string;
   members: string[];
+  voters: number;
   poll: PollState | null;
 };
 

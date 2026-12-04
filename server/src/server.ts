@@ -75,11 +75,15 @@ function pollFor(pseudo: string, room: string): PollState | null {
 }
 
 function sendAdmin() {
-  const rooms: RoomState[] = ROOMS.map((room) => ({
-    room,
-    members: members(room),
-    poll: pollState(lastPoll(room)),
-  }));
+  const rooms: RoomState[] = ROOMS.map((room) => {
+    const poll = lastPoll(room);
+    return {
+      room,
+      members: members(room),
+      voters: poll ? votes.filter((v) => v.pollId === poll.id).length : 0,
+      poll: pollState(poll),
+    };
+  });
   admin.emit("admin:rooms", rooms);
 }
 
