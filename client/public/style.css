@@ -34,3 +34,10 @@ button {
 .ok {
   color: #1e7d3a;
 }
+
+.card {
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 8px 16px;
+  margin-bottom: 12px;
+}

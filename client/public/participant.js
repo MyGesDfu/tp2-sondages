@@ -9,6 +9,7 @@ const leaveBtn = document.querySelector("#leave");
 const roomError = document.querySelector("#room-error");
 const roomSection = document.querySelector("#room");
 const membersList = document.querySelector("#members");
+const pollDiv = document.querySelector("#poll");
 
 let socket = null;
 
@@ -64,7 +65,22 @@ loginForm.addEventListener("submit", (e) => {
   socket.on("room:members", (members) => {
     membersList.innerHTML = members.map((m) => `<li>${m}</li>`).join("");
   });
+
+  socket.on("poll", (state) => {
+    renderPoll(state);
+  });
 });
+
+function renderPoll(state) {
+  if (!state) {
+    pollDiv.innerHTML = "<p>Aucun sondage pour le moment.</p>";
+    return;
+  }
+  const { poll, results } = state;
+  pollDiv.innerHTML =
+    `<p><strong>${poll.question}</strong> ${poll.open ? "" : "(clos, résultats finaux)"}</p>` +
+    "<ul>" + poll.choices.map((c) => `<li>${c} : ${results[c]}</li>`).join("") + "</ul>";
+}
 
 leaveBtn.addEventListener("click", () => {
   socket.emit("room:leave");
