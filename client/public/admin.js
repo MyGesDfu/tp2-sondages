@@ -7,6 +7,9 @@ const pollMsg = document.querySelector("#poll-msg");
 const roomSelect = document.querySelector("#room");
 const roomsDiv = document.querySelector("#rooms");
 const roomsMsg = document.querySelector("#rooms-msg");
+const messageForm = document.querySelector("#message-form");
+const messageMsg = document.querySelector("#message-msg");
+const targetSelect = document.querySelector("#target");
 
 let socket = null;
 
@@ -42,6 +45,14 @@ loginForm.addEventListener("submit", (e) => {
     for (const r of rooms) {
       roomsDiv.append(renderRoom(r));
     }
+    const selected = targetSelect.value;
+    targetSelect.innerHTML = "";
+    for (const r of rooms) {
+      for (const m of r.members) {
+        targetSelect.innerHTML += `<option value="${escapeHtml(m)}">${escapeHtml(m)} (${r.room})</option>`;
+      }
+    }
+    targetSelect.value = selected;
   });
 });
 
@@ -85,5 +96,15 @@ pollForm.addEventListener("submit", (e) => {
   socket.emit("poll:open", data, (reply) => {
     showMessage(pollMsg, reply, `Sondage ouvert dans ${data.room}`);
     if (reply.ok) pollForm.reset();
+  });
+});
+
+messageForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const pseudo = targetSelect.value;
+  const text = document.querySelector("#text").value;
+  socket.emit("message:send", { pseudo, text }, (reply) => {
+    showMessage(messageMsg, reply, `Message envoyé à ${pseudo}`);
+    if (reply.ok) document.querySelector("#text").value = "";
   });
 });

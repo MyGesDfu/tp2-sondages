@@ -255,6 +255,19 @@ admin.on("connection", (socket) => {
     ack({ ok: true });
   });
 
+  socket.on("message:send", ({ pseudo, text }, ack) => {
+    const target = online.get(pseudo);
+    const p = participants.get(pseudo);
+    if (!target || !p || !p.room) {
+      return ack({ ok: false, error: "Ce participant n'est présent dans aucune salle" });
+    }
+    if (text.trim() === "") {
+      return ack({ ok: false, error: "Le message est vide" });
+    }
+    io.to(target.socketId).emit("message", { text: text.trim() });
+    ack({ ok: true });
+  });
+
   socket.on("poll:close", (room, ack) => {
     const poll = openPoll(room);
     if (!poll) {

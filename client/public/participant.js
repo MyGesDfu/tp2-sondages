@@ -82,6 +82,10 @@ loginForm.addEventListener("submit", (e) => {
     renderPoll();
   });
 
+  socket.on("message", ({ text }) => {
+    document.querySelector("#message").textContent = `Message de l'animateur : ${text}`;
+  });
+
   socket.on("results", ({ pollId, results }) => {
     if (!current || current.poll.id !== pollId) return;
     current.results = results;

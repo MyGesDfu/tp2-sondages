@@ -31,6 +31,7 @@ export interface ClientToServerEvents {
   "poll:open": (data: OpenPoll, ack: (reply: Ack) => void) => void;
   "poll:close": (room: string, ack: (reply: Ack) => void) => void;
   vote: (data: { pollId: number; choice: string }, ack: (reply: Ack) => void) => void;
+  "message:send": (data: { pseudo: string; text: string }, ack: (reply: Ack) => void) => void;
 }
 
 export interface ServerToClientEvents {
@@ -40,6 +41,7 @@ export interface ServerToClientEvents {
   poll: (state: PollState | null) => void;
   results: (data: { pollId: number; results: Results }) => void;
   "admin:rooms": (rooms: RoomState[]) => void;
+  message: (data: { text: string }) => void;
 }
 
 export interface InterServerEvents {}
