@@ -26,6 +26,7 @@ export interface ClientToServerEvents {
   "room:leave": () => void;
   "poll:open": (data: OpenPoll, ack: (reply: Ack) => void) => void;
   "poll:close": (room: string, ack: (reply: Ack) => void) => void;
+  vote: (data: { pollId: number; choice: string }, ack: (reply: Ack) => void) => void;
 }
 
 export interface ServerToClientEvents {
@@ -33,8 +34,11 @@ export interface ServerToClientEvents {
   "room:current": (room: string | null) => void;
   "room:members": (members: string[]) => void;
   poll: (state: PollState | null) => void;
+  results: (data: { pollId: number; results: Results }) => void;
   "admin:rooms": (rooms: RoomState[]) => void;
 }
+
+export interface InterServerEvents {}
 
 export interface SocketData {
   pseudo: string;

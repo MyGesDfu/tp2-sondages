@@ -69,10 +69,14 @@ function renderRoom(r) {
 
 pollForm.addEventListener("submit", (e) => {
   e.preventDefault();
+  const choices = [];
+  for (const input of document.querySelectorAll(".choice")) {
+    if (input.value.trim() !== "") choices.push(input.value);
+  }
   const data = {
     room: roomSelect.value,
     question: document.querySelector("#question").value,
-    choices: [...document.querySelectorAll(".choice")].map((i) => i.value).filter((v) => v.trim() !== ""),
+    choices,
   };
   socket.emit("poll:open", data, (reply) => {
     showMessage(pollMsg, reply, `Sondage ouvert dans ${data.room}`);

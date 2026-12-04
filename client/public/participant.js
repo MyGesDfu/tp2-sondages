@@ -12,6 +12,9 @@ const membersList = document.querySelector("#members");
 const pollDiv = document.querySelector("#poll");
 
 let socket = null;
+let current = null;
+let myVote = null;
+let voteMsg = "";
 
 loginForm.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -29,7 +32,7 @@ loginForm.addEventListener("submit", (e) => {
 
   socket.on("connect_error", (err) => {
     if (socket.active) {
-      status.textContent = "reconnexion…";
+      status.textContent = "reconnexion...";
       return;
     }
     loginError.textContent = err.message;
@@ -38,7 +41,7 @@ loginForm.addEventListener("submit", (e) => {
   });
 
   socket.on("disconnect", () => {
-    status.textContent = "connexion perdue, reconnexion…";
+    status.textContent = "connexion perdue, reconnexion...";
   });
 
   socket.on("rooms", (rooms) => {
@@ -67,19 +70,54 @@ loginForm.addEventListener("submit", (e) => {
   });
 
   socket.on("poll", (state) => {
-    renderPoll(state);
+    if (!state || !current || state.poll.id !== current.poll.id) {
+      myVote = null;
+      voteMsg = "";
+    }
+    current = state;
+    renderPoll();
+  });
+
+  socket.on("results", ({ pollId, results }) => {
+    if (!current || current.poll.id !== pollId) return;
+    current.results = results;
+    renderPoll();
   });
 });
 
-function renderPoll(state) {
-  if (!state) {
+function renderPoll() {
+  if (!current) {
     pollDiv.innerHTML = "<p>Aucun sondage pour le moment.</p>";
     return;
   }
-  const { poll, results } = state;
+  const { poll, results } = current;
   pollDiv.innerHTML =
     `<p><strong>${poll.question}</strong> ${poll.open ? "" : "(clos, résultats finaux)"}</p>` +
-    "<ul>" + poll.choices.map((c) => `<li>${c} : ${results[c]}</li>`).join("") + "</ul>";
+    "<ul>" + poll.choices.map((c) => `<li>${c} : ${results[c]}${c === myVote ? " (votre vote)" : ""}</li>`).join("") + "</ul>";
+
+  if (poll.open) {
+    for (const choice of poll.choices) {
+      const btn = document.createElement("button");
+      btn.textContent = choice;
+      btn.onclick = () => vote(poll.id, choice);
+      pollDiv.append(btn, " ");
+    }
+  }
+  const p = document.createElement("p");
+  p.textContent = voteMsg;
+  pollDiv.append(p);
+}
+
+function vote(pollId, choice) {
+  socket.emit("vote", { pollId, choice }, (reply) => {
+    if (reply.ok) {
+      myVote = choice;
+      voteMsg = "Vote accepté";
+    } else {
+      voteMsg = reply.error;
+    }
+    renderPoll();
+  });
 }
 
 leaveBtn.addEventListener("click", () => {

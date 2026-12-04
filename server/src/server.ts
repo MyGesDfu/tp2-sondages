@@ -1,17 +1,16 @@
 import express from "express";
 import cors from "cors";
-import { Server, Socket } from "socket.io";
+import { Server } from "socket.io";
 import { Participant, Poll, Vote } from "./types";
 import {
   ClientToServerEvents,
+  InterServerEvents,
   PollState,
   Results,
   RoomState,
   ServerToClientEvents,
   SocketData,
 } from "./events";
-
-type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
 
 const app = express();
 app.use(cors());
@@ -24,7 +23,7 @@ app.get("/", (_req, res) => {
 const PORT = Number(process.env.PORT) || 4000;
 const server = app.listen(PORT, () => console.log(`http://localhost:${PORT}`));
 
-const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(server, {
+const io = new Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>(server, {
   cors: { origin: "*" },
 });
 
@@ -39,13 +38,16 @@ let nextPollId = 1;
 const admin = io.of("/admin");
 
 function members(room: string): string[] {
-  return [...participants.values()]
-    .filter((p) => p.room === room && online.has(p.pseudo))
-    .map((p) => p.pseudo);
+  const list: string[] = [];
+  for (const p of participants.values()) {
+    if (p.room === room && online.has(p.pseudo)) list.push(p.pseudo);
+  }
+  return list;
 }
 
 function lastPoll(room: string): Poll | undefined {
-  return polls.filter((p) => p.room === room).at(-1);
+  const list = polls.filter((p) => p.room === room);
+  return list[list.length - 1];
 }
 
 function openPoll(room: string): Poll | undefined {
@@ -80,17 +82,8 @@ function sendPoll(room: string) {
   sendAdmin();
 }
 
-function leaveRoom(socket: AppSocket, participant: Participant) {
-  const oldRoom = participant.room;
-  if (!oldRoom) return;
-  socket.leave(oldRoom);
-  participant.room = null;
-  sendMembers(oldRoom);
-}
-
 io.use((socket, next) => {
-  const auth: Record<string, unknown> = socket.handshake.auth;
-  const pseudo = typeof auth.pseudo === "string" ? auth.pseudo.trim() : "";
+  const pseudo = String(socket.handshake.auth.pseudo || "").trim();
 
   if (pseudo === "") {
     return next(new Error("Le pseudo est obligatoire"));
@@ -111,30 +104,34 @@ io.on("connection", (socket) => {
   console.log("Connecté :", pseudo);
   online.set(pseudo, socket.id);
 
-  let participant = participants.get(pseudo);
-  if (!participant) {
-    participant = { pseudo, room: null };
-    participants.set(pseudo, participant);
+  const participant: Participant = participants.get(pseudo) || { pseudo, room: null };
+  participants.set(pseudo, participant);
+
+  function leaveRoom() {
+    const oldRoom = participant.room;
+    if (!oldRoom) return;
+    socket.leave(oldRoom);
+    participant.room = null;
+    sendMembers(oldRoom);
   }
-  const me = participant;
 
   socket.emit("rooms", ROOMS);
-  socket.emit("room:current", me.room);
-  if (me.room) {
-    socket.join(me.room);
-    sendMembers(me.room);
-    socket.emit("poll", pollState(lastPoll(me.room)));
+  socket.emit("room:current", participant.room);
+  if (participant.room) {
+    socket.join(participant.room);
+    sendMembers(participant.room);
+    socket.emit("poll", pollState(lastPoll(participant.room)));
   }
 
   socket.on("room:join", (room, ack) => {
     if (!ROOMS.includes(room)) {
       return ack({ ok: false, error: "Salle inconnue" });
     }
-    if (me.room === room) {
+    if (participant.room === room) {
       return ack({ ok: false, error: "Vous êtes déjà dans cette salle" });
     }
-    leaveRoom(socket, me);
-    me.room = room;
+    leaveRoom();
+    participant.room = room;
     socket.join(room);
     socket.emit("room:current", room);
     socket.emit("poll", pollState(lastPoll(room)));
@@ -143,21 +140,46 @@ io.on("connection", (socket) => {
   });
 
   socket.on("room:leave", () => {
-    leaveRoom(socket, me);
+    leaveRoom();
     socket.emit("room:current", null);
     socket.emit("poll", null);
+  });
+
+  socket.on("vote", ({ pollId, choice }, ack) => {
+    const poll = polls.find((p) => p.id === pollId);
+    if (!poll) {
+      return ack({ ok: false, error: "Sondage inconnu" });
+    }
+    if (!poll.open) {
+      return ack({ ok: false, error: "Le sondage est clos" });
+    }
+    if (participant.room !== poll.room) {
+      return ack({ ok: false, error: "Vous n'êtes pas dans la salle de ce sondage" });
+    }
+    if (!poll.choices.includes(choice)) {
+      return ack({ ok: false, error: "Choix inconnu" });
+    }
+    if (votes.some((v) => v.pollId === poll.id && v.pseudo === pseudo)) {
+      return ack({ ok: false, error: "Vous avez déjà voté" });
+    }
+
+    votes.push({ pollId: poll.id, pseudo, choice });
+    ack({ ok: true });
+    const state = pollState(poll);
+    if (state) io.to(poll.room).emit("results", { pollId: poll.id, results: state.results });
+    sendAdmin();
   });
 
   socket.on("disconnect", () => {
     console.log("Parti :", pseudo);
     online.delete(pseudo);
-    if (me.room) sendMembers(me.room);
+    if (participant.room) sendMembers(participant.room);
   });
 });
 
 admin.use((socket, next) => {
-  const auth: Record<string, unknown> = socket.handshake.auth;
-  if (!process.env.ADMIN_TOKEN || auth.token !== process.env.ADMIN_TOKEN) {
+  const token = socket.handshake.auth.token;
+  if (!process.env.ADMIN_TOKEN || token !== process.env.ADMIN_TOKEN) {
     return next(new Error("Token animateur invalide"));
   }
   next();
@@ -168,8 +190,8 @@ admin.on("connection", (socket) => {
   sendAdmin();
 
   socket.on("poll:open", ({ room, question, choices }, ack) => {
-    const text = typeof question === "string" ? question.trim() : "";
-    const list = Array.isArray(choices) ? choices.map((c) => String(c).trim()).filter((c) => c !== "") : [];
+    const text = question.trim();
+    const list = choices.map((c) => c.trim()).filter((c) => c !== "");
 
     if (!ROOMS.includes(room)) {
       return ack({ ok: false, error: "Salle inconnue" });
@@ -180,7 +202,7 @@ admin.on("connection", (socket) => {
     if (list.length < 2 || list.length > 4) {
       return ack({ ok: false, error: "Il faut entre 2 et 4 choix" });
     }
-    if (new Set(list).size !== list.length) {
+    if (list.some((c, i) => list.indexOf(c) !== i)) {
       return ack({ ok: false, error: "Les choix doivent être différents" });
     }
     if (openPoll(room)) {
