@@ -7,6 +7,7 @@ export type Results = Record<string, number>;
 export type PollState = {
   poll: Poll;
   results: Results;
+  myVote?: string;
 };
 
 export type RoomState = {
@@ -42,4 +43,5 @@ export interface InterServerEvents {}
 
 export interface SocketData {
   pseudo: string;
+  key: string;
 }
