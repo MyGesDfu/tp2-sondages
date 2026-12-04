@@ -1,0 +1,36 @@
+body {
+  font-family: system-ui, sans-serif;
+  max-width: 760px;
+  margin: 24px auto;
+  padding: 0 16px;
+  color: #111;
+}
+
+label {
+  display: block;
+  margin: 10px 0 4px;
+  font-weight: 600;
+}
+
+input,
+select {
+  font: inherit;
+  padding: 8px;
+  width: 100%;
+  max-width: 360px;
+}
+
+button {
+  font: inherit;
+  padding: 8px 14px;
+  margin-top: 10px;
+  cursor: pointer;
+}
+
+.error {
+  color: #c0392b;
+}
+
+.ok {
+  color: #1e7d3a;
+}

@@ -4,18 +4,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sondages en direct</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <h1>Sondages en direct</h1>
-  <p id="status">Connexion…</p>
+
+  <section id="login">
+    <form id="login-form">
+      <label for="pseudo">Pseudo</label>
+      <input id="pseudo" maxlength="20" autocomplete="off">
+      <button>Se connecter</button>
+    </form>
+    <p id="login-error" class="error"></p>
+  </section>
+
+  <section id="app" hidden>
+    <p>Connecté en tant que <strong id="me"></strong> · <span id="status"></span></p>
+  </section>
 
   <script src="/lib/socket.io.min.js"></script>
   <script src="common.js"></script>
-  <script>
-    const socket = io(SERVER_URL);
-    socket.on("connect", () => {
-      document.querySelector("#status").textContent = `Connecté : ${socket.id}`;
-    });
-  </script>
+  <script src="participant.js"></script>
 </body>
 </html>
