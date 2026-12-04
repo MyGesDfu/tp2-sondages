@@ -48,7 +48,9 @@ loginForm.addEventListener("submit", (e) => {
 function renderRoom(r) {
   const div = document.createElement("div");
   div.className = "card";
-  let html = `<h3>${r.room}</h3><p>Présents : ${escapeHtml(r.members.join(", ")) || "personne"}</p>`;
+  let html = `<h3>${r.room}</h3>`;
+  html += `<p>${r.members.length} présent(s) - ${r.voters} vote(s)</p>`;
+  html += `<p>Présents : ${escapeHtml(r.members.join(", ")) || "personne"}</p>`;
   if (r.poll) {
     const { poll, results } = r.poll;
     html += `<p><strong>${escapeHtml(poll.question)}</strong> (${poll.open ? "ouvert" : "clos"})${r.poll.remaining !== null ? ` - ${r.poll.remaining} s restantes` : ""}</p>`;
