@@ -1,0 +1,17 @@
+services:
+  server:
+    build: ./server
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: 4000
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-animateur123}
+
+  client:
+    build: ./client
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+    depends_on:
+      - server
