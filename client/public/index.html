@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sondages en direct</title>
+</head>
+<body>
+  <h1>Sondages en direct</h1>
+  <p id="status">Connexion…</p>
+
+  <script src="/lib/socket.io.min.js"></script>
+  <script src="common.js"></script>
+  <script>
+    const socket = io(SERVER_URL);
+    socket.on("connect", () => {
+      document.querySelector("#status").textContent = `Connecté : ${socket.id}`;
+    });
+  </script>
+</body>
+</html>
